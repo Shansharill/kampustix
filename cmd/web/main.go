@@ -39,10 +39,21 @@ func main() {
 	authMw := middleware.NewAuthMiddleware(userRepo)
 	authHandler := &handler.AuthHandler{AuthSvc: authSvc, View: view}
 
-	// 4a. PERAKITAN DEPENDENCY (Anggota 5: Tiket Saya, Transfer & Refund)
+	// 4a. PERAKITAN DEPENDENCY (Anggota 2: Master Event)
+	eventRepo := &repository.EventRepo{DB: db}
+	eventSvc := &service.EventService{Repo: eventRepo}
+	eventHandler := &handler.EventHandler{
+		EventSvc: eventSvc,
+		View:     view,
+	}
+
+	// 4b. PERAKITAN DEPENDENCY (Anggota 5: Tiket Saya, Transfer & Refund)
 	refundRepo := &repository.RefundRepo{DB: db}
 	ticketSvc := &service.TicketService{RefundRepo: refundRepo}
-	ticketHandler := &handler.TicketHandler{TicketSvc: ticketSvc, View: view}
+	ticketHandler := &handler.TicketHandler{
+		TicketSvc: ticketSvc,
+		View:      view,
+	}
 
 	// 4b. PERAKITAN DEPENDENCY (Anggota 6: Gatekeeper)
 	gatekeeperRepo := &repository.GatekeeperRepo{DB: db}
@@ -55,13 +66,9 @@ func main() {
 	// 5. TAHAP PENDAFTARAN RUTE (ROUTING GO 1.22+)
 	mux := http.NewServeMux()
 
-	// --- A. Rute Publik / Katalog (Placeholder Anggota 2) ---
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		view.Tampil(w, "event/katalog.html", map[string]any{
-			"Title": "Katalog Event - KampusTix",
-			"User":  middleware.CurrentUser(r),
-		})
-	})
+	// --- A. Rute Publik / Katalog (Anggota 2) ---
+	mux.HandleFunc("GET /{$}", eventHandler.Katalog)
+	mux.HandleFunc("GET /events/{id}", eventHandler.Detail)
 
 	// --- B. Rute Autentikasi (Anggota 1) ---
 	// Rute /login & /register dibungkus 'RequireGuest':
@@ -82,19 +89,61 @@ func main() {
 	mux.Handle("POST /tickets/{id}/refund", authMw.RequireRole("BUYER")(http.HandlerFunc(ticketHandler.RefundTiket)))
 	mux.Handle("POST /admin/events/{id}/cancel", authMw.RequireRole("ADMIN")(http.HandlerFunc(ticketHandler.BatalkanEvent)))
 
-	// --- D. Rute Terproteksi Admin (Placeholder Anggota 2 & 4) ---
-	mux.Handle("GET /admin/events", authMw.RequireRole("ADMIN")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		view.Tampil(w, "event/admin_event.html", map[string]any{
-			"Title": "Kelola Event - KampusTix Admin",
-			"User":  middleware.CurrentUser(r),
-		})
-	})))
+	// --- D. Rute Terproteksi Admin (Anggota 2 & 4) ---
+
+	// Master Event (Anggota 2)
+	mux.Handle("GET /admin/events",
+		authMw.RequireRole("ADMIN")(
+			http.HandlerFunc(eventHandler.AdminEvent),
+		),
+	)
+
+	mux.Handle("POST /admin/events",
+		authMw.RequireRole("ADMIN")(
+			http.HandlerFunc(eventHandler.TambahEvent),
+		),
+	)
+
+	mux.Handle("POST /admin/events/{id}/update",
+		authMw.RequireRole("ADMIN")(
+			http.HandlerFunc(eventHandler.UpdateEvent),
+		),
+	)
+
+	mux.Handle("POST /admin/events/{id}/delete",
+		authMw.RequireRole("ADMIN")(
+			http.HandlerFunc(eventHandler.HapusEvent),
+		),
+	)
+
+	mux.Handle("POST /admin/events/{id}/categories",
+		authMw.RequireRole("ADMIN")(
+			http.HandlerFunc(eventHandler.TambahKategori),
+		),
+	)
+
+	mux.Handle("POST /admin/categories/{id}/tiers",
+		authMw.RequireRole("ADMIN")(
+			http.HandlerFunc(eventHandler.TambahTier),
+		),
+	)
+
+	mux.Handle(
+		"POST /admin/tiers/{id}/update",
+		authMw.RequireRole("ADMIN")(
+			http.HandlerFunc(eventHandler.UpdateTier),
+		),
+	)
+
+	// Promo (Anggota 4)
 	mux.Handle("GET /admin/promos", authMw.RequireRole("ADMIN")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		view.Tampil(w, "admin/promo.html", map[string]any{
 			"Title": "Kelola Promo - KampusTix Admin",
 			"User":  middleware.CurrentUser(r),
 		})
 	})))
+
+	// Laporan Keuangan (Anggota 4)
 	mux.Handle("GET /admin/reports/revenue", authMw.RequireRole("ADMIN")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		view.Tampil(w, "admin/laporan.html", map[string]any{
 			"Title": "Laporan Keuangan - KampusTix Admin",
