@@ -89,6 +89,13 @@
                     <span class="small text-muted align-self-center"><i class="bi bi-clock-history me-1"></i>Refund tidak tersedia: {{ .Error }}</span>
                     {{ end }}{{ end }}
                 </div>
+                {{ else if eq .Status "RESERVED" }}
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <a class="btn btn-sm btn-warning" href="/orders/{{ .OrderID }}/payment">
+                        <i class="bi bi-credit-card me-1"></i>Lanjutkan Pembayaran
+                    </a>
+                    <span class="small text-muted">Order {{ .OrderCode }} · selesaikan sebelum batas hold 15 menit berakhir.</span>
+                </div>
                 {{ end }}
             </div>
         </div>

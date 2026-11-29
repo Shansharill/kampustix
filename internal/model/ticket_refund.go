@@ -68,6 +68,7 @@ func (s StatusTiket) AlasanTolakRefund() error {
 type TiketSaya struct {
 	StatusTiket
 	ID            int64
+	OrderID       int64
 	TicketCode    string
 	HolderName    string
 	HolderEmail   string

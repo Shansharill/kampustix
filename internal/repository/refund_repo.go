@@ -17,7 +17,7 @@ type RefundRepo struct {
 // TiketMilikUser mengambil semua tiket dari order milik user.
 // Catatan: tabel tickets tidak punya user_id, jadi pemilik dicari lewat orders.user_id.
 func (r *RefundRepo) TiketMilikUser(ctx context.Context, userID int64) ([]model.TiketSaya, error) {
-	query := `SELECT t.id, t.ticket_code, t.holder_name, t.holder_email, t.status, t.transfer_count,
+	query := `SELECT t.id, t.order_id, t.ticket_code, t.holder_name, t.holder_email, t.status, t.transfer_count,
 			t.unit_net_price, o.order_code, e.title, e.venue, e.event_date, e.status,
 			c.category_name, tr.tier_name, NOW() <= DATE_SUB(e.event_date, INTERVAL 7 DAY),
 			NOW() < e.event_date, rf.refund_amount, rf.refund_percent
@@ -38,7 +38,7 @@ func (r *RefundRepo) TiketMilikUser(ctx context.Context, userID int64) ([]model.
 	var hasil []model.TiketSaya
 	for rows.Next() {
 		var t model.TiketSaya
-		if err := rows.Scan(&t.ID, &t.TicketCode, &t.HolderName, &t.HolderEmail, &t.Status, &t.TransferCount,
+		if err := rows.Scan(&t.ID, &t.OrderID, &t.TicketCode, &t.HolderName, &t.HolderEmail, &t.Status, &t.TransferCount,
 			&t.UnitNetPrice, &t.OrderCode, &t.EventTitle, &t.Venue, &t.EventDate, &t.EventStatus,
 			&t.Kategori, &t.Tier, &t.MasihH7, &t.EventBelumMulai, &t.RefundAmount, &t.RefundPercent); err != nil {
 			return nil, err
