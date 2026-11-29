@@ -1,4 +1,3 @@
-
 package repository
 
 import (
@@ -17,11 +16,11 @@ type EventRepo struct {
 // SemuaEvent mengambil seluruh event untuk halaman admin.
 func (r *EventRepo) SemuaEvent(ctx context.Context) ([]model.Event, error) {
 	query := `
-		SELECT id, title, event_type, description, venue,
-		       event_date, total_capacity, status, created_by, created_at
-		FROM events
-		ORDER BY event_date ASC
-	`
+    SELECT id, title, event_type, COALESCE(description, '') AS description, venue,
+           event_date, total_capacity, status, created_by, created_at
+    FROM events
+    WHERE id = ?
+`
 
 	rows, err := r.DB.QueryContext(ctx, query)
 	if err != nil {
@@ -69,11 +68,11 @@ func (r *EventRepo) CariEventByID(
 	var e model.Event
 
 	query := `
-		SELECT id, title, event_type, description, venue,
-		       event_date, total_capacity, status, created_by, created_at
-		FROM events
-		WHERE id = ?
-	`
+    SELECT id, title, event_type, COALESCE(description, '') AS description, venue,
+           event_date, total_capacity, status, created_by, created_at
+    FROM events
+    WHERE id = ?
+`
 
 	err := r.DB.QueryRowContext(ctx, query, id).Scan(
 		&e.ID,
@@ -94,7 +93,6 @@ func (r *EventRepo) CariEventByID(
 
 	return e, nil
 }
-
 
 // TambahEvent menyimpan event baru ke database.
 func (r *EventRepo) TambahEvent(
@@ -142,8 +140,7 @@ func (r *EventRepo) TambahEvent(
 	return nil
 }
 
-
- // UpdateEvent mengubah informasi event berdasarkan ID.
+// UpdateEvent mengubah informasi event berdasarkan ID.
 func (r *EventRepo) UpdateEvent(
 	ctx context.Context,
 	e *model.Event,
@@ -161,17 +158,17 @@ func (r *EventRepo) UpdateEvent(
 	`
 
 	_, err := r.DB.ExecContext(
-    ctx,
-    query,
-    e.Title,
-    e.EventType,
-    e.Description,
-    e.Venue,
-    e.EventDate,
-    e.TotalCapacity,
-    e.Status,
-    e.ID,
-)
+		ctx,
+		query,
+		e.Title,
+		e.EventType,
+		e.Description,
+		e.Venue,
+		e.EventDate,
+		e.TotalCapacity,
+		e.Status,
+		e.ID,
+	)
 
 	if err != nil {
 		return fmt.Errorf("mengubah event: %w", err)
@@ -180,8 +177,7 @@ func (r *EventRepo) UpdateEvent(
 	return nil
 }
 
-
- // HapusEvent menghapus event berdasarkan ID.
+// HapusEvent menghapus event berdasarkan ID.
 func (r *EventRepo) HapusEvent(
 	ctx context.Context,
 	id int64,
@@ -204,7 +200,6 @@ func (r *EventRepo) HapusEvent(
 
 	return nil
 }
-
 
 // SemuaKategoriByEventID mengambil seluruh kategori tiket milik suatu event.
 func (r *EventRepo) SemuaKategoriByEventID(
@@ -368,6 +363,71 @@ func (r *EventRepo) TambahTier(
 	return nil
 }
 
+// UpdateTier memperbarui harga, kuota, dan periode tier tiket.
+func (r *EventRepo) UpdateTier(
+	ctx context.Context,
+	tier *model.TicketTier,
+) error {
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("memulai transaksi update tier: %w", err)
+	}
+	defer tx.Rollback()
+
+	// Ambil kuota yang sudah terpakai dan kunci baris selama transaksi.
+	var usedQuota int
+
+	err = tx.QueryRowContext(
+		ctx,
+		`SELECT used_quota FROM ticket_tiers WHERE id = ? FOR UPDATE`,
+		tier.ID,
+	).Scan(&usedQuota)
+
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return fmt.Errorf("tier tiket tidak ditemukan")
+		}
+		return fmt.Errorf("mengambil data tier: %w", err)
+	}
+
+	// Kuota baru tidak boleh lebih kecil daripada tiket yang sudah terjual.
+	if tier.Quota < usedQuota {
+		return fmt.Errorf(
+			"kuota baru tidak boleh kurang dari tiket yang sudah terpakai (%d)",
+			usedQuota,
+		)
+	}
+
+	// Perbarui data tier.
+	query := `
+		UPDATE ticket_tiers
+		SET price = ?,
+		    quota = ?,
+		    start_date = ?,
+		    end_date = ?
+		WHERE id = ?
+	`
+
+	_, err = tx.ExecContext(
+		ctx,
+		query,
+		tier.Price,
+		tier.Quota,
+		tier.StartDate,
+		tier.EndDate,
+		tier.ID,
+	)
+	if err != nil {
+		return fmt.Errorf("memperbarui tier tiket: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("menyimpan perubahan tier: %w", err)
+	}
+
+	return nil
+}
+
 // TierAktifByCategoryID mencari tier dengan urutan terkecil
 // yang kuotanya masih tersedia dan belum melewati end_date.
 func (r *EventRepo) TierAktifByCategoryID(
@@ -381,7 +441,6 @@ func (r *EventRepo) TierAktifByCategoryID(
 			FROM ticket_tiers
 			WHERE category_id = ?
 			AND used_quota < quota
-			AND start_date <= NOW()
 			AND end_date >= NOW()
 			ORDER BY sequence_order ASC
 			LIMIT 1
@@ -411,7 +470,6 @@ func (r *EventRepo) TierAktifByCategoryID(
 
 	return &tier, nil
 }
-
 
 func (r *EventRepo) CariKategoriByID(
 	ctx context.Context,

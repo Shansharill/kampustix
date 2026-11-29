@@ -1,8 +1,8 @@
-
 package handler
 
 import (
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -46,7 +46,6 @@ func (h *EventHandler) Katalog(w http.ResponseWriter, r *http.Request) {
 // GET /events/{id}
 // Menampilkan informasi dasar sebuah event.
 
-
 func (h *EventHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
@@ -77,13 +76,7 @@ func (h *EventHandler) Detail(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		tierAktif, err := h.EventSvc.CariTierAktif(
-			r.Context(), k.ID,
-		)
-		if err != nil {
-			http.Error(w, "Gagal menentukan tier aktif", http.StatusInternalServerError)
-			return
-		}
+		tierAktif := service.TierAktif(tiers, time.Now())
 
 		var daftarTier []map[string]any
 
@@ -106,11 +99,11 @@ func (h *EventHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		"Event":    event,
 		"Kategori": daftarKategori,
 		"User":     middleware.CurrentUser(r),
+		"Error":    r.URL.Query().Get("error"),
 	}
 
 	h.View.Tampil(w, "event/detail.html", data)
 }
-
 
 // GET /admin/events
 // Menampilkan daftar event untuk admin.
@@ -152,8 +145,8 @@ func (h *EventHandler) AdminEvent(w http.ResponseWriter, r *http.Request) {
 		}
 
 		daftarEvent = append(daftarEvent, map[string]any{
-			"Event":      event,
-			"Kategori":   daftarKategori,
+			"Event":    event,
+			"Kategori": daftarKategori,
 		})
 	}
 
@@ -161,11 +154,11 @@ func (h *EventHandler) AdminEvent(w http.ResponseWriter, r *http.Request) {
 		"Title":  "Kelola Event - KampusTix",
 		"Events": daftarEvent,
 		"User":   middleware.CurrentUser(r),
+		"Error":  r.URL.Query().Get("error"),
 	}
 
 	h.View.Tampil(w, "event/admin_event.html", data)
 }
-
 
 // POST /admin/events
 // Menambahkan event baru.
@@ -281,7 +274,6 @@ func (h *EventHandler) HapusEvent(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/admin/events", http.StatusSeeOther)
 }
 
-
 // POST /admin/events/{id}/categories
 // Menambahkan kategori tiket ke suatu event.
 func (h *EventHandler) TambahKategori(w http.ResponseWriter, r *http.Request) {
@@ -310,9 +302,9 @@ func (h *EventHandler) TambahKategori(w http.ResponseWriter, r *http.Request) {
 	}
 
 	kategori := &model.TicketCategory{
-		EventID:     eventID,
+		EventID:      eventID,
 		CategoryName: r.PostFormValue("category_name"),
-		TotalQuota:  totalQuota,
+		TotalQuota:   totalQuota,
 	}
 
 	if err := h.EventSvc.TambahKategori(r.Context(), kategori); err != nil {
@@ -340,7 +332,7 @@ func (h *EventHandler) TambahTier(w http.ResponseWriter, r *http.Request) {
 	// Pastikan kategori tersedia.
 	// EventID pada model kategori diperiksa melalui daftar kategori event.
 	// Untuk itu, kita perlu mencari kategori dari seluruh event yang tersedia.
-		_, err = h.EventSvc.CariKategoriByID(r.Context(), categoryID)
+	_, err = h.EventSvc.CariKategoriByID(r.Context(), categoryID)
 	if err != nil {
 		http.Error(w, "Kategori tiket tidak ditemukan", http.StatusNotFound)
 		return
@@ -395,6 +387,80 @@ func (h *EventHandler) TambahTier(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/admin/events", http.StatusSeeOther)
 }
 
+// Memperbarui harga, kuota, dan periode tier tiket.
+func (h *EventHandler) UpdateTier(w http.ResponseWriter, r *http.Request) {
+	redirectError := func(message string) {
+		http.Redirect(
+			w,
+			r,
+			"/admin/events?error="+url.QueryEscape(message),
+			http.StatusSeeOther,
+		)
+	}
+
+	if err := r.ParseForm(); err != nil {
+		redirectError("Form update tier tidak valid")
+		return
+	}
+
+	// Mengambil ID tier dari URL.
+	tierID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || tierID <= 0 {
+		redirectError("ID tier tidak valid")
+		return
+	}
+
+	// Mengambil ID kategori dari form.
+	categoryID, err := strconv.ParseInt(r.PostFormValue("category_id"), 10, 64)
+	if err != nil || categoryID <= 0 {
+		redirectError("ID kategori tidak valid")
+		return
+	}
+
+	// Mengambil harga baru.
+	price, err := strconv.ParseFloat(r.PostFormValue("price"), 64)
+	if err != nil {
+		redirectError("Harga tier harus berupa angka")
+		return
+	}
+
+	// Mengambil kuota baru.
+	quota, err := strconv.Atoi(r.PostFormValue("quota"))
+	if err != nil {
+		redirectError("Kuota tier harus berupa angka")
+		return
+	}
+
+	// Mengambil tanggal mulai.
+	startDate, err := parseTanggalEvent(r.PostFormValue("start_date"))
+	if err != nil {
+		redirectError("Format tanggal mulai tier tidak valid")
+		return
+	}
+
+	// Mengambil tanggal berakhir.
+	endDate, err := parseTanggalEvent(r.PostFormValue("end_date"))
+	if err != nil {
+		redirectError("Format tanggal akhir tier tidak valid")
+		return
+	}
+
+	tier := &model.TicketTier{
+		ID:         tierID,
+		CategoryID: categoryID,
+		Price:      price,
+		Quota:      quota,
+		StartDate:  startDate,
+		EndDate:    endDate,
+	}
+
+	if err := h.EventSvc.UpdateTier(r.Context(), tier); err != nil {
+		redirectError(err.Error())
+		return
+	}
+
+	http.Redirect(w, r, "/admin/events", http.StatusSeeOther)
+}
 
 // Membaca tanggal dari input HTML date atau datetime-local.
 func parseTanggalEvent(value string) (time.Time, error) {

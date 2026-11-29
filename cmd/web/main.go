@@ -81,19 +81,61 @@ func main() {
 		})
 	})))
 
-	// --- D. Rute Terproteksi Admin (Placeholder Anggota 2 & 4) ---
-	mux.Handle("GET /admin/events", authMw.RequireRole("ADMIN")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		view.Tampil(w, "event/admin_event.html", map[string]any{
-			"Title": "Kelola Event - KampusTix Admin",
-			"User":  middleware.CurrentUser(r),
-		})
-	})))
+	// --- D. Rute Terproteksi Admin (Anggota 2 & 4) ---
+
+	// Master Event (Anggota 2)
+	mux.Handle("GET /admin/events",
+		authMw.RequireRole("ADMIN")(
+			http.HandlerFunc(eventHandler.AdminEvent),
+		),
+	)
+
+	mux.Handle("POST /admin/events",
+		authMw.RequireRole("ADMIN")(
+			http.HandlerFunc(eventHandler.TambahEvent),
+		),
+	)
+
+	mux.Handle("POST /admin/events/{id}/update",
+		authMw.RequireRole("ADMIN")(
+			http.HandlerFunc(eventHandler.UpdateEvent),
+		),
+	)
+
+	mux.Handle("POST /admin/events/{id}/delete",
+		authMw.RequireRole("ADMIN")(
+			http.HandlerFunc(eventHandler.HapusEvent),
+		),
+	)
+
+	mux.Handle("POST /admin/events/{id}/categories",
+		authMw.RequireRole("ADMIN")(
+			http.HandlerFunc(eventHandler.TambahKategori),
+		),
+	)
+
+	mux.Handle("POST /admin/categories/{id}/tiers",
+		authMw.RequireRole("ADMIN")(
+			http.HandlerFunc(eventHandler.TambahTier),
+		),
+	)
+
+	mux.Handle(
+		"POST /admin/tiers/{id}/update",
+		authMw.RequireRole("ADMIN")(
+			http.HandlerFunc(eventHandler.UpdateTier),
+		),
+	)
+
+	// Promo (Anggota 4)
 	mux.Handle("GET /admin/promos", authMw.RequireRole("ADMIN")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		view.Tampil(w, "admin/promo.html", map[string]any{
 			"Title": "Kelola Promo - KampusTix Admin",
 			"User":  middleware.CurrentUser(r),
 		})
 	})))
+
+	// Laporan Keuangan (Anggota 4)
 	mux.Handle("GET /admin/reports/revenue", authMw.RequireRole("ADMIN")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		view.Tampil(w, "admin/laporan.html", map[string]any{
 			"Title": "Laporan Keuangan - KampusTix Admin",

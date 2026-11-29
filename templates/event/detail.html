@@ -140,62 +140,69 @@
                                         </span>
                                     </div>
 
-                                    {{if .Tiers}}
-                                        <div class="row g-3">
-                                            {{range .Tiers}}
-                                                <div class="col-md-6">
-                                                    <div class="border rounded-3 p-3 h-100">
+                                    
+                                        {{if .Tiers}}
+                                            <div class="row g-3">
+                                                {{range .Tiers}}
+                                                    <div class="col-md-6">
+                                                        <div class="border rounded-3 p-3 h-100">
 
-                                                        <div class="d-flex justify-content-between align-items-center mb-2">
-                                                            <h6 class="fw-bold mb-0">
-                                                                {{.Tier.TierName}}
-                                                            </h6>
+                                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                                                <h6 class="fw-bold mb-0">
+                                                                    {{.Tier.TierName}}
+                                                                </h6>
 
-                                                            {{if .Aktif}}
-                                                                <span class="badge bg-success">
-                                                                    Tier Aktif
-                                                                </span>
-                                                            {{else}}
-                                                                <span class="badge bg-secondary">
-                                                                    Tidak Aktif
-                                                                </span>
+                                                                {{if and (eq $.Event.Status "ACTIVE") .Aktif}}
+                                                                    <span class="badge bg-success">Tier Aktif</span>
+                                                                {{else if and (eq $.Event.Status "ACTIVE") (le .SisaKuota 0)}}
+                                                                    <span class="badge bg-danger">SOLD OUT</span>
+                                                                {{else}}
+                                                                    <span class="badge bg-secondary">Tidak Aktif</span>
+                                                                {{end}}
+                                                            </div>
+
+                                                            <h4 class="fw-bold text-primary mb-3">
+                                                                {{rupiah .Tier.Price}}
+                                                            </h4>
+
+                                                            <div class="small text-secondary mb-1">
+                                                                Kuota tersedia:
+                                                                <strong>{{.SisaKuota}}</strong>
+                                                                / {{.Tier.Quota}}
+                                                            </div>
+
+                                                            <div class="small text-secondary">
+                                                                Urutan tier: {{.Tier.SequenceOrder}}
+                                                            </div>
+
+                                                            <div class="small text-secondary">
+                                                                Mulai: {{format_tanggal .Tier.StartDate}}
+                                                            </div>
+
+                                                            <div class="small text-secondary">
+                                                                Berakhir: {{format_tanggal .Tier.EndDate}}
+                                                            </div>
+
+                                                            {{if and $.User (eq $.User.Role "BUYER")}}
+                                                                {{if and (eq $.Event.Status "ACTIVE") .Aktif (gt .SisaKuota 0)}}
+                                                                    <a href="/checkout?event_id={{$.Event.ID}}&tier_id={{.Tier.ID}}"
+                                                                    class="btn btn-primary w-100 mt-3">
+                                                                        <i class="bi bi-ticket-perforated me-2"></i>
+                                                                        Beli Tiket
+                                                                    </a>
+                                                                {{end}}
                                                             {{end}}
+
                                                         </div>
-
-                                                        <h4 class="fw-bold text-primary mb-3">
-                                                            Rp {{printf "%.0f" .Tier.Price}}
-                                                        </h4>
-
-                                                        <div class="small text-secondary mb-1">
-                                                            Kuota tersedia:
-                                                            <strong>{{.SisaKuota}}</strong>
-                                                            / {{.Tier.Quota}}
-                                                        </div>
-
-                                                        <div class="small text-secondary">
-                                                            Urutan tier:
-                                                            {{.Tier.SequenceOrder}}
-                                                        </div>
-
-                                                        <div class="small text-secondary">
-                                                            Mulai:
-                                                            {{format_tanggal .Tier.StartDate}}
-                                                        </div>
-
-                                                        <div class="small text-secondary">
-                                                            Berakhir:
-                                                            {{format_tanggal .Tier.EndDate}}
-                                                        </div>
-
                                                     </div>
-                                                </div>
-                                            {{end}}
-                                        </div>
-                                    {{else}}
-                                        <p class="text-secondary mb-0">
-                                            Belum ada tier tiket untuk kategori ini.
-                                        </p>
-                                    {{end}}
+                                                {{end}}
+                                            </div>
+                                        {{else}}
+                                            <p class="text-secondary mb-0">
+                                                Belum ada tier tiket untuk kategori ini.
+                                            </p>
+                                        {{end}}
+
 
                                 </div>
                             </div>
