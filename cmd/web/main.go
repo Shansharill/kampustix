@@ -5,9 +5,10 @@ import (
 	"database/sql"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
-	_ "github.com/go-sql-driver/mysql"
+	mysql "github.com/go-sql-driver/mysql"
 
 	"kampustix/internal/config"
 	"kampustix/internal/handler"
@@ -227,6 +228,13 @@ func main() {
 }
 
 func bukaDB(dsn string) (*sql.DB, error) {
+	// Pastikan driver MySQL memakai timezone lokal (mis. WIB) jika DSN belum menentukan loc=
+	// agar time.Time Go sinkron dengan NOW() pada MySQL/MariaDB.
+	if parsed, err := mysql.ParseDSN(dsn); err == nil && !strings.Contains(strings.ToLower(dsn), "loc=") {
+		parsed.Loc = time.Local
+		dsn = parsed.FormatDSN()
+	}
+
 	db, err := sql.Open("mysql", dsn)
 	if err != nil {
 		return nil, err

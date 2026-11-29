@@ -76,7 +76,11 @@ func (h *EventHandler) Detail(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		tierAktif := service.TierAktif(tiers, time.Now())
+		tierAktif, err := h.EventSvc.CariTierAktif(r.Context(), k.ID)
+		if err != nil {
+			http.Error(w, "Gagal menentukan tier aktif", http.StatusInternalServerError)
+			return
+		}
 
 		var daftarTier []map[string]any
 
@@ -151,10 +155,11 @@ func (h *EventHandler) AdminEvent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := map[string]any{
-		"Title":  "Kelola Event - KampusTix",
-		"Events": daftarEvent,
-		"User":   middleware.CurrentUser(r),
-		"Error":  r.URL.Query().Get("error"),
+		"Title":   "Kelola Event - KampusTix",
+		"Events":  daftarEvent,
+		"User":    middleware.CurrentUser(r),
+		"Success": r.URL.Query().Get("pesan"),
+		"Error":   r.URL.Query().Get("error"),
 	}
 
 	h.View.Tampil(w, "event/admin_event.html", data)

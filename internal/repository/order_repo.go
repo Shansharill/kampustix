@@ -189,19 +189,20 @@ func (r *OrderRepository) CreateOrderWithHold(ctx context.Context, req model.Che
 	// FOR UPDATE mencegah dua buyer mengambil kuota terakhir secara bersamaan.
 
 	var categoryID int
+	var tierSeq int
 	var tierPrice float64
 	var quota, usedQuota int
-	var notStarted, isEnded int
+	var isEnded int
 	var eventStatus string
 	var eventPassed int
 
 	err = tx.QueryRowContext(ctx, `
     SELECT
         tc.id,
+        tt.sequence_order,
         tt.price,
         tt.quota,
         tt.used_quota,
-        (NOW() < tt.start_date) AS not_started,
         (NOW() > tt.end_date) AS is_ended,
         e.status,
         (NOW() > e.event_date) AS event_passed
@@ -215,10 +216,10 @@ func (r *OrderRepository) CreateOrderWithHold(ctx context.Context, req model.Che
     FOR UPDATE
 `, req.TierID, req.EventID).Scan(
 		&categoryID,
+		&tierSeq,
 		&tierPrice,
 		&quota,
 		&usedQuota,
-		&notStarted,
 		&isEnded,
 		&eventStatus,
 		&eventPassed,
@@ -231,7 +232,7 @@ func (r *OrderRepository) CreateOrderWithHold(ctx context.Context, req model.Che
 		return 0, err
 	}
 
-	// Validasi status event sebelum checkout.
+	// Validasi status event sebelum checkout (selaras dengan katalog/detail Anggota 2: hanya ACTIVE).
 	if eventStatus == "CANCELLED" {
 		return 0, NewBusinessError("Event sudah dibatalkan dan tidak dapat dibeli.")
 	}
@@ -240,7 +241,11 @@ func (r *OrderRepository) CreateOrderWithHold(ctx context.Context, req model.Che
 		return 0, NewBusinessError("Event sudah selesai dan tidak dapat dibeli.")
 	}
 
-	if eventStatus != "UPCOMING" && eventStatus != "ACTIVE" {
+	if eventStatus == "UPCOMING" {
+		return 0, NewBusinessError("Penjualan tiket untuk event ini belum dibuka.")
+	}
+
+	if eventStatus != "ACTIVE" {
 		return 0, NewBusinessError("Status event tidak memungkinkan pembelian tiket.")
 	}
 
@@ -249,12 +254,30 @@ func (r *OrderRepository) CreateOrderWithHold(ctx context.Context, req model.Che
 		return 0, NewBusinessError("Tanggal event sudah lewat dan tiket tidak dapat dibeli.")
 	}
 
-	if notStarted == 1 {
-		return 0, NewBusinessError("Masa penjualan tier tiket ini belum dimulai.")
-	}
 	if isEnded == 1 {
 		return 0, NewBusinessError("Masa penjualan tier tiket ini sudah berakhir.")
 	}
+
+	// Aturan Tier Rollover (PRD 3.3, selaras dengan Anggota 2):
+	// StartDate tidak menjadi syarat blokir agar tier berikutnya bisa aktif dini saat tier
+	// sebelumnya habis. Sebaliknya, tier ini tidak boleh dibeli jika tier urutan lebih kecil
+	// pada kategori yang sama masih punya kuota dan belum melewati end_date.
+	var earlierActiveCount int
+	err = tx.QueryRowContext(ctx, `
+		SELECT COUNT(*)
+		FROM ticket_tiers
+		WHERE category_id = ?
+		  AND sequence_order < ?
+		  AND used_quota < quota
+		  AND end_date >= NOW()
+	`, categoryID, tierSeq).Scan(&earlierActiveCount)
+	if err != nil {
+		return 0, err
+	}
+	if earlierActiveCount > 0 {
+		return 0, NewBusinessError("Tier ini belum aktif karena tier sebelumnya masih tersedia.")
+	}
+
 	if usedQuota+req.Quantity > quota {
 		return 0, NewBusinessError("Sisa kuota tiket tidak mencukupi untuk jumlah yang dipesan.")
 	}

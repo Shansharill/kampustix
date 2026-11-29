@@ -82,6 +82,17 @@
                                 </button>
                             {{end}}
 
+                            {{if and (ne $event.Status "CANCELLED") (ne $event.Status "COMPLETED")}}
+                                <form action="/admin/events/{{$event.ID}}/cancel"
+                                      method="POST"
+                                      onsubmit="return confirm('Batalkan event ini? Semua tiket aktif akan otomatis di-refund 100% dan pesanan pending dibatalkan.')">
+                                    <button type="submit"
+                                            class="btn btn-sm btn-danger">
+                                        <i class="bi bi-x-octagon me-1"></i>Batalkan Event
+                                    </button>
+                                </form>
+                            {{end}}
+
                             <form action="/admin/events/{{$event.ID}}/delete"
                                   method="POST"
                                   onsubmit="return confirm('Yakin ingin menghapus event ini?')">
