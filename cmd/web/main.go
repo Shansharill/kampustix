@@ -68,6 +68,11 @@ func main() {
 	promoSvc := &service.PromoReportService{Repo: promoRepo}
 	reportHandler := &handler.ReportHandler{Svc: promoSvc, View: view}
 
+	// 4d. PERAKITAN DEPENDENCY (Anggota 3: Order & Checkout)
+	orderRepo := repository.NewOrderRepository(db)
+	orderSvc := service.NewOrderService(orderRepo)
+	orderHandler := handler.NewOrderHandler(orderSvc, view)
+
 	// 5. TAHAP PENDAFTARAN RUTE (ROUTING GO 1.22+)
 	mux := http.NewServeMux()
 
@@ -162,6 +167,43 @@ func main() {
 	mux.Handle("GET /tickets/{code}/print",
 		authMw.RequireRole("BUYER")(
 			http.HandlerFunc(gatekeeperHandler.PrintBuyerTicket),
+		),
+	)
+
+	// --- F. Rute Terproteksi Buyer (Anggota 3: Order & Checkout) ---
+
+	// Menampilkan halaman checkout
+	mux.Handle("GET /checkout",
+		authMw.RequireRole("BUYER")(
+			http.HandlerFunc(orderHandler.ShowCheckoutForm),
+		),
+	)
+
+	// Memproses checkout dan membuat pesanan
+	mux.Handle("POST /checkout",
+		authMw.RequireRole("BUYER")(
+			http.HandlerFunc(orderHandler.HandleCheckout),
+		),
+	)
+
+	// Menampilkan halaman pembayaran
+	mux.Handle("GET /orders/{id}/payment",
+		authMw.RequireRole("BUYER")(
+			http.HandlerFunc(orderHandler.ShowPaymentPage),
+		),
+	)
+
+	// Simulasi pembayaran berhasil
+	mux.Handle("POST /orders/{id}/pay-simulate",
+		authMw.RequireRole("BUYER")(
+			http.HandlerFunc(orderHandler.HandlePaySimulate),
+		),
+	)
+
+	// Pembatalan manual pesanan oleh BUYER sebelum hold 15 menit berakhir.
+	mux.Handle("POST /orders/{id}/cancel",
+		authMw.RequireRole("BUYER")(
+			http.HandlerFunc(orderHandler.HandleCancelOrder),
 		),
 	)
 
