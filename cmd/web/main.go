@@ -47,6 +47,14 @@ func main() {
 		View:     view,
 	}
 
+	// 4b. PERAKITAN DEPENDENCY (Anggota 5: Tiket Saya, Transfer & Refund)
+	refundRepo := &repository.RefundRepo{DB: db}
+	ticketSvc := &service.TicketService{RefundRepo: refundRepo}
+	ticketHandler := &handler.TicketHandler{
+		TicketSvc: ticketSvc,
+		View:      view,
+	}
+
 	// 4b. PERAKITAN DEPENDENCY (Anggota 6: Gatekeeper)
 	gatekeeperRepo := &repository.GatekeeperRepo{DB: db}
 	gatekeeperSvc := &service.GatekeeperService{Repo: gatekeeperRepo}
@@ -73,13 +81,13 @@ func main() {
 	// Logout untuk user yang sedang login
 	mux.HandleFunc("POST /logout", authHandler.ProsesLogout)
 
-	// --- C. Rute Terproteksi Pembeli (Placeholder Anggota 3 & 5) ---
-	mux.Handle("GET /my-tickets", authMw.RequireRole("BUYER")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		view.Tampil(w, "tiket/tiket_saya.html", map[string]any{
-			"Title": "Tiket Saya - KampusTix",
-			"User":  middleware.CurrentUser(r),
-		})
-	})))
+	// --- C. Rute Terproteksi Pembeli (Placeholder Anggota 3) ---
+
+	// --- C2. Tiket Saya, Transfer, Refund & Batal Event (Anggota 5) ---
+	mux.Handle("GET /my-tickets", authMw.RequireRole("BUYER")(http.HandlerFunc(ticketHandler.TiketSaya)))
+	mux.Handle("POST /tickets/{id}/transfer", authMw.RequireRole("BUYER")(http.HandlerFunc(ticketHandler.TransferTiket)))
+	mux.Handle("POST /tickets/{id}/refund", authMw.RequireRole("BUYER")(http.HandlerFunc(ticketHandler.RefundTiket)))
+	mux.Handle("POST /admin/events/{id}/cancel", authMw.RequireRole("ADMIN")(http.HandlerFunc(ticketHandler.BatalkanEvent)))
 
 	// --- D. Rute Terproteksi Admin (Anggota 2 & 4) ---
 

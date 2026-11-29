@@ -183,12 +183,20 @@
                                                                 Berakhir: {{format_tanggal .Tier.EndDate}}
                                                             </div>
 
-                                                            {{if and $.User (eq $.User.Role "BUYER")}}
-                                                                {{if and (eq $.Event.Status "ACTIVE") .Aktif (gt .SisaKuota 0)}}
-                                                                    <a href="/checkout?event_id={{$.Event.ID}}&tier_id={{.Tier.ID}}"
-                                                                    class="btn btn-primary w-100 mt-3">
-                                                                        <i class="bi bi-ticket-perforated me-2"></i>
-                                                                        Beli Tiket
+                                                            {{if and (eq $.Event.Status "ACTIVE") .Aktif (gt .SisaKuota 0)}}
+                                                                {{if $.User}}
+                                                                    {{if eq $.User.Role "BUYER"}}
+                                                                        <a href="/checkout?event_id={{$.Event.ID}}&tier_id={{.Tier.ID}}"
+                                                                        class="btn btn-primary w-100 mt-3">
+                                                                            <i class="bi bi-ticket-perforated me-2"></i>
+                                                                            Beli Tiket
+                                                                        </a>
+                                                                    {{end}}
+                                                                {{else}}
+                                                                    <a href="/login"
+                                                                    class="btn btn-outline-primary w-100 mt-3">
+                                                                        <i class="bi bi-box-arrow-in-right me-2"></i>
+                                                                        Masuk untuk Beli Tiket
                                                                     </a>
                                                                 {{end}}
                                                             {{end}}

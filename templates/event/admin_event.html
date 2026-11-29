@@ -73,12 +73,14 @@
                                 <i class="bi bi-eye me-1"></i>Detail
                             </a>
 
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-warning"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#modalEdit{{$event.ID}}">
-                                <i class="bi bi-pencil me-1"></i>Edit
-                            </button>
+                            {{if ne $event.Status "CANCELLED"}}
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-warning"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalEdit{{$event.ID}}">
+                                    <i class="bi bi-pencil me-1"></i>Edit
+                                </button>
+                            {{end}}
 
                             <form action="/admin/events/{{$event.ID}}/delete"
                                   method="POST"
@@ -242,7 +244,7 @@
                                                                     class="form-control"
                                                                     min="0.01"
                                                                     step="0.01"
-                                                                    value="{{.Price}}"
+                                                                    value="{{printf "%.0f" .Price}}"
                                                                     required>
                                                             </div>
 
@@ -345,7 +347,7 @@
                                                    name="price"
                                                    class="form-control"
                                                    placeholder="50000"
-                                                   min="0"
+                                                   min="0.01"
                                                    step="0.01"
                                                    required>
                                         </div>

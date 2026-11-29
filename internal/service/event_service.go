@@ -99,6 +99,10 @@ func (s *EventService) UpdateEvent(ctx context.Context, e *model.Event) error {
 		return errors.New("event tidak ditemukan")
 	}
 
+	if strings.EqualFold(strings.TrimSpace(eventLama.Status), "CANCELLED") {
+		return errors.New("event yang sudah dibatalkan tidak dapat diedit")
+	}
+
 	// Pembatalan event ditangani oleh Anggota 5.
 	if strings.EqualFold(strings.TrimSpace(e.Status), "CANCELLED") {
 		return errors.New("pembatalan event ditangani oleh sistem refund")
