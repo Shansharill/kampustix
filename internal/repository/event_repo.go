@@ -19,7 +19,7 @@ func (r *EventRepo) SemuaEvent(ctx context.Context) ([]model.Event, error) {
     SELECT id, title, event_type, COALESCE(description, '') AS description, venue,
            event_date, total_capacity, status, created_by, created_at
     FROM events
-    WHERE id = ?
+    ORDER BY event_date ASC
 `
 
 	rows, err := r.DB.QueryContext(ctx, query)
